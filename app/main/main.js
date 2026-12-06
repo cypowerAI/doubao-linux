@@ -47,6 +47,25 @@ function iconPath(name) {
   return path.join(__dirname, '..', 'assets', name);
 }
 
+// 应用图标以 assets/icon.ico 为准：Windows 原生支持，Linux 上退回同源导出的 png
+let cachedAppIcon = null;
+function appIcon() {
+  if (cachedAppIcon) return cachedAppIcon;
+  for (const name of ['icon.ico', 'icon.png']) {
+    const p = iconPath(name);
+    if (!fs.existsSync(p)) continue;
+    const img = nativeImage.createFromPath(p);
+    if (!img.isEmpty()) {
+      console.log('ICON_LOADED', name, JSON.stringify(img.getSize()));
+      cachedAppIcon = img;
+      return img;
+    }
+    console.log('ICON_EMPTY', name);
+  }
+  cachedAppIcon = nativeImage.createEmpty();
+  return cachedAppIcon;
+}
+
 function trayImage() {
   const img = nativeImage.createFromPath(iconPath('tray.png'));
   return img.isEmpty() ? nativeImage.createEmpty() : img;
@@ -104,7 +123,7 @@ function createWindow() {
     minHeight: 640,
     backgroundColor: '#f5f6f7',
     title: '豆包工作',
-    icon: iconPath('icon.png'),
+    icon: appIcon(),
     show: !SMOKE && !SHOTS,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),

@@ -63,7 +63,7 @@
 .
 ├── app/                                # Electron 客户端（无构建步骤）
 │   ├── main/main.js                    # 窗口、托盘、通知、IPC、权限中继、登录、冒烟/截图驱动
-│   ├── assets/                         # 应用图标与托盘图标（32/64/256）
+│   ├── assets/                         # 品牌图标：icon.ico 为源，icon.png / tray.png / tray@2x.png 由它导出
 │   ├── main/acp.js                     # ACP 客户端（JSON-RPC over stdio）
 │   ├── preload/preload.js              # contextBridge 白名单 API
 │   └── renderer/
