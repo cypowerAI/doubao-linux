@@ -4,3 +4,7 @@ sandbox/
 dist/
 *.log
 .DS_Store
+
+# 打包产物不入库，放 release/ 供本地测试
+release/*.deb
+release/*.tar.gz
