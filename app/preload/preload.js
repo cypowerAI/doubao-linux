@@ -32,6 +32,14 @@ contextBridge.exposeInMainWorld('doubao', {
     loginStart: () => ipcRenderer.invoke('cli:loginStart'),
   },
 
+  artifacts: {
+    read: (p) => ipcRenderer.invoke('artifact:read', p),
+    open: (p) => ipcRenderer.invoke('artifact:open', p),
+    save: (p) => ipcRenderer.invoke('artifact:save', p),
+  },
+
+  openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
+
   onUpdate: on('acp:update'),
   onReady: on('acp:ready'),
   onPermission: on('acp:permission'),
@@ -39,4 +47,5 @@ contextBridge.exposeInMainWorld('doubao', {
   onExit: on('acp:exit'),
   onPromptStart: on('acp:prompt-start'),
   onPromptEnd: on('acp:prompt-end'),
+  onNewTask: on('ui:new-task'),
 });

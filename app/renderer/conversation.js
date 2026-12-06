@@ -1,6 +1,7 @@
 'use strict';
 
-/* 对话视图：与 ACP 后端唯一对接的一层。渲染块（思考 / 工具 / 正文）按事件增量更新。 */
+/* 对话视图：与 ACP 后端唯一对接的一层。渲染块（思考 / 工具 / 正文）按事件增量更新。
+   正文走本地 Markdown 渲染，产物按工具调用里回报的路径归集到右侧抽屉。 */
 
 const Conv = (() => {
   const api = window.doubao;
@@ -14,6 +15,34 @@ const Conv = (() => {
     config: null,
     commands: [],
     title: '新工作任务',
+    artifacts: new Map(), // path -> { path, name, kind, at, from }
+    drawerOpen: false,
+    previewPath: null,
+  };
+
+  const IMAGE_EXT = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp'];
+  const fmtSize = (n) => {
+    if (!n && n !== 0) return '';
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  };
+  const fmtTime = (ms) => {
+    if (!ms) return '';
+    const d = new Date(ms);
+    const p = (x) => String(x).padStart(2, '0');
+    return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+  const extOf = (p) => {
+    const m = String(p || '').match(/(\.[a-z0-9]+)$/i);
+    return m ? m[1].toLowerCase() : '';
+  };
+  const fileIcon = (p) => {
+    const e = extOf(p);
+    if (IMAGE_EXT.includes(e)) return 'img';
+    if (['.md', '.txt'].includes(e)) return 'doc';
+    if (['.json', '.js', '.ts', '.py', '.sh', '.c', '.cpp', '.go', '.rs', '.java', '.yml', '.yaml', '.toml', '.css', '.html'].includes(e)) return 'code';
+    return 'file';
   };
 
   /* ---------- 结构 ---------- */
@@ -24,7 +53,7 @@ const Conv = (() => {
         <span class="main-title" id="convTitle">${esc(title)}</span>
         <span class="pill" id="statusText">就绪</span>
         <div class="main-actions">
-          <span class="pill gap" id="artifactPill">产物 0</span>
+          <button class="pill gap act" id="artifactPill">产物 0</button>
           <button class="btn ghost sm" id="exportBtn">${icon('download', 14)} 导出</button>
           <button class="icon-btn" id="convMore">${icon('more', 16)}</button>
         </div>`,
@@ -53,6 +82,15 @@ const Conv = (() => {
             </div>
           </div>
         </div>
+        <aside class="drawer" id="artifacts" hidden>
+          <div class="drawer-head">
+            <button class="icon-btn" id="artBack" title="返回列表" hidden>${icon('chevron', 16).replace('M9.5 5.5L16 12l-6.5 6.5', 'M14.5 5.5L8 12l6.5 6.5')}</button>
+            <span class="drawer-title" id="artTitle">产物</span>
+            <span class="pill" id="artCount">0</span>
+            <button class="icon-btn" id="artClose" title="收起">${icon('close', 14)}</button>
+          </div>
+          <div class="drawer-body" id="artBody"></div>
+        </aside>
       </div>`,
     };
   }
@@ -121,9 +159,9 @@ const Conv = (() => {
     host.innerHTML = state.blocks.map((b) => {
       if (b.type === 'thought') {
         return `<details class="thinking" ${b.open ? 'open' : ''}>
-          <summary>思考过程</summary><p>${esc(b.text)}</p></details>`;
+          <summary>思考过程</summary><div class="think-body">${MD.render(b.text)}</div></details>`;
       }
-      if (b.type === 'text') return `<div class="text">${esc(b.text)}</div>`;
+      if (b.type === 'text') return `<div class="text md">${MD.render(b.text)}</div>`;
       if (b.type === 'tool') {
         const st = b.status || 'pending';
         const cls = st === 'completed' ? 'done' : (st === 'failed' ? 'fail' : '');
@@ -135,12 +173,161 @@ const Conv = (() => {
             <span>${esc(b.title || '')}</span>
             <span class="tool-status ${cls}">${label}</span>
           </div>
-          ${path ? `<div class="tool-path">${esc(path)}</div>` : ''}
+          ${path ? `<div class="tool-path"${st === 'completed' ? ` data-art="${esc(path)}"` : ''}>${esc(path)}</div>` : ''}
         </div>`;
       }
       return '';
     }).join('');
+    collectArtifacts();
     scrollBottom();
+  }
+
+  /* ---------- 产物归集 ---------- */
+
+  function addArtifact(p, from) {
+    if (!p) return;
+    const cur = state.artifacts.get(p);
+    if (cur) {
+      cur.at = Date.now();
+      if (from) cur.from = from;
+      return;
+    }
+    const parts = String(p).split('/');
+    state.artifacts.set(p, {
+      path: p,
+      name: parts[parts.length - 1] || p,
+      kind: fileIcon(p),
+      from: from || '',
+      at: Date.now(),
+    });
+  }
+
+  function collectArtifacts() {
+    let n = 0;
+    for (const b of state.blocks) {
+      if (b.type !== 'tool' || b.status !== 'completed') continue;
+      for (const p of (b.locations || [])) { addArtifact(p, b.title); n += 1; }
+    }
+    updatePill();
+    if (state.drawerOpen) renderDrawer();
+  }
+
+  function updatePill() {
+    const pill = document.querySelector('#artifactPill');
+    const cnt = document.querySelector('#artCount');
+    const n = state.artifacts.size;
+    if (pill) pill.textContent = `产物 ${n}`;
+    if (cnt) cnt.textContent = String(n);
+  }
+
+  function seedArtifacts(list) {
+    state.artifacts = new Map();
+    (list || []).forEach((it) => addArtifact(it.path || it, it.from || ''));
+    updatePill();
+  }
+
+  /* ---------- 抽屉 ---------- */
+
+  function openDrawer(previewPath) {
+    const box = document.querySelector('#artifacts');
+    if (!box) return;
+    state.drawerOpen = true;
+    state.previewPath = previewPath || null;
+    box.hidden = false;
+    renderDrawer();
+  }
+
+  function closeDrawer() {
+    const box = document.querySelector('#artifacts');
+    state.drawerOpen = false;
+    state.previewPath = null;
+    if (box) box.hidden = true;
+  }
+
+  function renderDrawer() {
+    const body = document.querySelector('#artBody');
+    const back = document.querySelector('#artBack');
+    const title = document.querySelector('#artTitle');
+    if (!body) return;
+    updatePill();
+    if (state.previewPath) {
+      if (back) back.hidden = false;
+      if (title) title.textContent = '预览';
+      renderPreview(body, state.previewPath);
+      return;
+    }
+    if (back) back.hidden = true;
+    if (title) title.textContent = '产物';
+    const items = Array.from(state.artifacts.values()).reverse();
+    if (!items.length) {
+      body.innerHTML = `<div class="drawer-empty">${icon('file', 22)}<p>这一轮还没有产物。<br />工具写完文件后会自动出现在这里。</p></div>`;
+      return;
+    }
+    body.innerHTML = `<div class="art-list">${items.map((it) => `
+      <button class="art-item" data-art="${esc(it.path)}">
+        <span class="art-icon ${it.kind}">${icon('file', 14)}</span>
+        <span class="art-main"><span class="art-name">${esc(it.name)}</span><span class="art-path">${esc(it.path)}</span></span>
+        <span class="art-go">${icon('chevron', 12)}</span>
+      </button>`).join('')}</div>`;
+  }
+
+  async function renderPreview(body, p) {
+    body.innerHTML = `<div class="art-loading">读取中…</div>`;
+    const r = await api.artifacts.read(p);
+    const name = (r && r.name) || String(p).split('/').pop();
+    const isMd = extOf(p) === '.md';
+    const meta = r.ok ? `${fmtSize(r.size)}${r.mtime ? ' · ' + fmtTime(r.mtime) : ''}` : '';
+
+    let content = '';
+    if (!r.ok) {
+      content = `<div class="art-fail">${esc(r.error || '读不出来')}<div class="art-path full">${esc(p)}</div></div>`;
+    } else if (r.kind === 'image') {
+      content = `<div class="art-img"><img src="${r.dataUrl}" alt="${esc(name)}" /></div>`;
+    } else if (isMd) {
+      content = `<div class="md art-md" data-src-mode="0"><div class="art-md-render">${MD.render(r.text || '')}</div><pre class="art-pre" hidden>${esc(r.text || '')}</pre></div>`;
+    } else {
+      content = `<pre class="art-pre">${esc((r.text || '').slice(0, 40000))}</pre>`;
+    }
+
+    body.innerHTML = `
+      <div class="art-preview">
+        <div class="art-pv-head">
+          <div class="art-pv-name">${esc(name)}</div>
+          <div class="art-pv-meta">${esc(meta)}</div>
+        </div>
+        ${isMd && r.ok ? `<div class="art-pv-tools"><button class="btn ghost sm" id="artToggle">看源码</button></div>` : ''}
+        <div class="art-pv-body">${content}</div>
+        <div class="art-pv-foot">
+          <button class="btn ghost sm" id="artOpen">${icon('folder', 14)} 用系统应用打开</button>
+          <button class="btn ghost sm" id="artSave">${icon('download', 14)} 另存为</button>
+          <button class="btn ghost sm" id="artCopy">${icon('copy', 14)} 复制路径</button>
+        </div>
+      </div>`;
+
+    const toggle = body.querySelector('#artToggle');
+    if (toggle) {
+      toggle.onclick = () => {
+        const wrap = body.querySelector('.art-md');
+        const src = wrap.querySelector('.art-pre');
+        const rendered = wrap.querySelector('.art-md-render');
+        const toSrc = src.hidden;
+        src.hidden = !toSrc;
+        rendered.hidden = toSrc;
+        toggle.textContent = toSrc ? '看渲染' : '看源码';
+      };
+    }
+    body.querySelector('#artOpen').onclick = async () => {
+      const res = await api.artifacts.open(p);
+      if (!res.ok) toast(res.error || '打不开这个文件');
+    };
+    body.querySelector('#artSave').onclick = async () => {
+      const res = await api.artifacts.save(p);
+      if (res.ok) toast('已另存到 ' + res.path);
+    };
+    body.querySelector('#artCopy').onclick = async () => {
+      await navigator.clipboard.writeText(p);
+      toast('路径已复制');
+    };
   }
 
   function setStatus(text, isErr) {
@@ -214,8 +401,12 @@ const Conv = (() => {
   function clearBlocks() {
     state.blocks = [];
     state.assistantEl = null;
+    state.artifacts = new Map();
+    state.previewPath = null;
     const host = document.querySelector('#messages');
     if (host) host.innerHTML = emptyState();
+    updatePill();
+    if (state.drawerOpen) renderDrawer();
   }
 
   async function openSession(id) {
@@ -358,6 +549,50 @@ const Conv = (() => {
     document.querySelector('#convMore').onclick = () => toast('重命名 / 归档 / 删除：接 CLI 会话命令');
     document.querySelectorAll('[data-soon]').forEach((b) => b.addEventListener('click', () => toast(`${b.dataset.soon}：切换后走同一会话通道`)));
     if (App.state.info) document.querySelector('#cwdHint').textContent = App.state.info.cwd;
+
+    // 产物抽屉
+    const pill = document.querySelector('#artifactPill');
+    if (pill) pill.onclick = () => (state.drawerOpen ? closeDrawer() : openDrawer());
+    const closeBtn = document.querySelector('#artClose');
+    if (closeBtn) closeBtn.onclick = closeDrawer;
+    const back = document.querySelector('#artBack');
+    if (back) back.onclick = () => { state.previewPath = null; renderDrawer(); };
+    const body = document.querySelector('#artBody');
+    if (body) {
+      body.addEventListener('click', (e) => {
+        const item = e.target.closest('[data-art]');
+        if (item && body.contains(item)) openDrawerPreview(item.dataset.art);
+      });
+    }
+
+    // 正文里的外链与行内文件路径
+    const messages = document.querySelector('#messages');
+    if (messages) {
+      messages.addEventListener('click', (e) => {
+        const link = e.target.closest('.md-link');
+        if (link && link.dataset.href) { e.preventDefault(); api.openExternal(link.dataset.href); return; }
+        const copyBtn = e.target.closest('.md-copy');
+        if (copyBtn) {
+          const code = copyBtn.closest('.md-codeblock')?.querySelector('code');
+          if (code) navigator.clipboard.writeText(code.textContent).then(() => toast('代码已复制'));
+          return;
+        }
+        const art = e.target.closest('[data-art]');
+        if (art && art.dataset.art && art.classList.contains('tool-path')) {
+          openDrawer(art.dataset.art);
+        }
+      });
+    }
+
+    updatePill();
+  }
+
+  function openDrawerPreview(p) {
+    state.previewPath = p;
+    if (!state.drawerOpen) state.drawerOpen = true;
+    const box = document.querySelector('#artifacts');
+    if (box) box.hidden = false;
+    renderDrawer();
   }
 
   function mount() {
@@ -367,5 +602,10 @@ const Conv = (() => {
     bind();
   }
 
-  return { mount, start, send, openSession, handleUpdate, showPermission, setStatus, state, get blocks() { return state.blocks; } };
+  return {
+    mount, start, send, openSession, handleUpdate, showPermission, setStatus,
+    openDrawer, closeDrawer, openDrawerPreview, seedArtifacts, state,
+    get blocks() { return state.blocks; },
+    get artifacts() { return Array.from(state.artifacts.values()); },
+  };
 })();

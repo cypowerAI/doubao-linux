@@ -47,8 +47,11 @@
 - [x] 需求文档 v1.0（决策锁定）
 - [x] Electron 客户端骨架：登录态、历史列表、建会话、流式对话、工具卡片、权限弹窗、中断全部跑通
 - [x] P0 画面结构：工作台、同事·自动任务、技能·插件、资料库，另有对话、会话历史、设置
+- [x] 正文 Markdown 渲染（自研渲染器，离线、全量转义、外链走系统浏览器）
+- [x] 产物预览抽屉：按工具回报的路径归集，Markdown 渲染 / 源码 / 图片预览，打开、另存、复制路径
+- [x] 托盘与通知：关闭收进托盘、单实例、任务完成与授权提醒，无通知服务时退化为任务栏闪烁
 - [ ] 渲染层换 React 18 + TS + Vite，抽组件库（design token 已就绪）
-- [ ] 产物预览、托盘通知、深链等 P0 收尾项
+- [ ] 深链、文件拖拽、任务栏进度等系统集成项
 - [ ] 构建脚本与 deb 打包
 - [ ] P1 能力打通（技能、插件、自动任务、任务中心）
 - [ ] 干净环境实测与验收
@@ -59,7 +62,8 @@
 ```
 .
 ├── app/                                # Electron 客户端（无构建步骤）
-│   ├── main/main.js                    # 窗口、IPC、权限中继、登录、冒烟/截图驱动
+│   ├── main/main.js                    # 窗口、托盘、通知、IPC、权限中继、登录、冒烟/截图驱动
+│   ├── assets/                         # 应用图标与托盘图标（32/64/256）
 │   ├── main/acp.js                     # ACP 客户端（JSON-RPC over stdio）
 │   ├── preload/preload.js              # contextBridge 白名单 API
 │   └── renderer/
@@ -68,17 +72,19 @@
 │       ├── style.css                   # 布局与组件
 │       ├── icons.js                    # 内联 SVG 图标
 │       ├── views.js                    # 四个模块的二级栏 + 主区
-│       ├── conversation.js             # 对话视图（ACP 事件渲染）
+│       ├── markdown.js                 # Markdown 渲染（无依赖、白名单标签）
+│       ├── conversation.js             # 对话视图（ACP 事件、产物抽屉）
 │       ├── app.js                      # 路由、会话列表、登录态、弹层
 │       └── data/mock.js                # 占位数据
 ├── docs/
 │   ├── assets/frontend-probe/          # 前端可复用性验证截图
 │   ├── assets/acp-probe/               # ACP 原始日志与探针脚本
-│   ├── assets/skeleton/                # 骨架冒烟与逐屏截图（11 张）
+│   ├── assets/skeleton/                # 骨架冒烟与逐屏截图（14 张）
 │   ├── 需求文档-豆包CLI-Linux发行版.md
 │   ├── 前端可复用性验证报告.md
 │   ├── ACP协议验证报告.md
-│   └── 客户端骨架说明.md
+│   ├── 客户端骨架说明.md
+│   └── 使用说明书.md
 ├── package.json
 ├── LICENSE
 └── README.md
@@ -94,6 +100,7 @@ DOUBAO_BIN=/opt/doubao-cli/current/doubao npm start
 
 npm run shots                  # 逐屏截图，只渲染界面、不起 ACP
 npm run smoke                  # 跑一遍完整对话，写 out/smoke.json
+npx electron . --tray-test     # 自检托盘：建托盘、关窗口、断言窗口隐藏而进程还在
 
 # 无显示器环境统一加前缀
 DOUBAO_BIN=/path/to/doubao DOUBAO_WORKDIR=/tmp/sandbox DOUBAO_SMOKE_OUT=/tmp/out \
@@ -138,7 +145,8 @@ doubao update
 - [需求文档 v1.0](docs/需求文档-豆包CLI-Linux发行版.md)：CLI 与 Electron 客户端的功能需求、自建界面的能力来源矩阵、安装布局、兼容性矩阵、验收标准、已确认决策（D1–D9）、开发计划。
 - [前端可复用性验证报告](docs/前端可复用性验证报告.md)：裸 Electron 加载豆包 Web 端的实测结果、截图与结论（D7 选 B 的依据）。
 - [ACP 协议验证报告](docs/ACP协议验证报告.md)：`doubao acp serve` 的握手、事件模型、权限与中断实测，含原始日志与探针脚本。
-- [客户端骨架说明](docs/客户端骨架说明.md)：进程模型、三栏布局与设计令牌、四个 P0 模块的画面结构与状态约定、IPC 契约、冒烟结果、已知缺口。
+- [客户端骨架说明](docs/客户端骨架说明.md)：进程模型、三栏布局与设计令牌、四个 P0 模块的画面结构与状态约定、Markdown 与产物抽屉、托盘通知、IPC 契约、冒烟结果、已知缺口。
+- [使用说明书](docs/使用说明书.md)：面向使用者的安装、登录、发任务、产物预览、托盘、参数、排错与卸载。
 
 ## 许可证
 

@@ -224,6 +224,8 @@ const App = (() => {
     return true;
   };
 
+  window.__drawer = (p) => { Conv.openDrawer(p || null); return true; };
+
   function demoConversation() {
     state.view = 'conv';
     go('conv');
@@ -243,22 +245,44 @@ const App = (() => {
     const el = document.createElement('div');
     el.className = 'msg assistant';
     el.innerHTML = `<div class="who">${icon('sparkle', 12)} 豆包</div><div class="blocks">
-      <details class="thinking" open><summary>思考过程</summary><p>先定位报告里的第 6 节，那里有事件表。读出来之后按 session/update 的类型分组，再写文件。</p></details>
-      <div class="tool"><div class="tool-head"><span class="tool-kind">read</span><span>读取 ACP协议验证报告.md</span><span class="tool-status done">已完成</span></div><div class="tool-path">/home/user/work/doubao-linux/docs/ACP协议验证报告.md</div></div>
-      <div class="tool"><div class="tool-head"><span class="tool-kind">write</span><span>写入 notes/acp-events.md</span><span class="tool-status done">已完成</span></div><div class="tool-path">/home/user/work/doubao-linux/notes/acp-events.md</div></div>
-      <div class="text">已整理完，写到 notes/acp-events.md。表里按 5 类事件分组：
-
-1. agent_message_chunk / agent_thought_chunk —— 共用 messageId，靠类型分流
-2. tool_call / tool_call_update —— 按 toolCallId 合并状态
-3. available_commands_update —— 「/」命令源
-
-权限是反向请求，不走 session/update；中断用 session/cancel，stopReason 回落为 cancelled。</div>
+      <details class="thinking" open><summary>思考过程</summary><div class="think-body">${MD.render('先定位报告第 6 节的事件表，按 `session/update` 的类型分组，再写文件。')}</div></details>
+      <div class="tool"><div class="tool-head"><span class="tool-kind">read</span><span>读取 ACP协议验证报告.md</span><span class="tool-status done">已完成</span></div><div class="tool-path">/tmp/doubao-demo/ACP协议验证报告.md</div></div>
+      <div class="tool"><div class="tool-head"><span class="tool-kind">write</span><span>写入 notes/acp-events.md</span><span class="tool-status done">已完成</span></div><div class="tool-path" data-art="/tmp/doubao-demo/acp-events.md">/tmp/doubao-demo/acp-events.md</div></div>
+      <div class="text md">${MD.render(DEMO_ANSWER)}</div>
     </div>`;
     push(el);
     document.querySelector('#statusText').textContent = '完成';
     document.querySelector('#statusText').className = 'pill';
-    document.querySelector('#artifactPill').textContent = '产物 1';
+    Conv.seedArtifacts([
+      { path: '/tmp/doubao-demo/acp-events.md', from: '写入 notes/acp-events.md' },
+      { path: '/tmp/doubao-demo/ACP协议验证报告.md', from: '读取 ACP协议验证报告.md' },
+      { path: '/tmp/doubao-demo/cover.png', from: '生成封面图' },
+    ]);
   }
+
+  const DEMO_ANSWER = [
+    '整理完了，写到 `notes/acp-events.md`。事件按三类归口：',
+    '',
+    '| 事件 | 关键字段 | 界面处理 |',
+    '| --- | --- | --- |',
+    '| `agent_message_chunk` | `messageId` | 追加正文块 |',
+    '| `agent_thought_chunk` | `messageId` | 折叠进思考 |',
+    '| `tool_call` / `tool_call_update` | `toolCallId`、`status` | 合并成一张工具卡 |',
+    '',
+    '```js',
+    "if (u.sessionUpdate === 'tool_call_update') {",
+    '  const card = blocks.find((b) => b.id === u.toolCallId);',
+    '  if (card && u.status) card.status = u.status;',
+    '}',
+    '```',
+    '',
+    '- 权限走 `session/request_permission` 反向请求，不混进 `session/update`',
+    '- 中断发 `session/cancel`，回包 `stopReason` 落成 `cancelled`',
+    '',
+    '> 实测：纯文本首字约 2.9 秒，工具任务 10.6 秒，历史回放 1.6 秒。',
+    '',
+    '详细对照见 [ACP协议验证报告](https://github.com/cypowerAI/doubao-linux/blob/main/docs/ACP协议验证报告.md)。',
+  ].join('\n');
 
   window.__smoke = async () => {
     Conv.state.autoAllow = true;
@@ -267,7 +291,13 @@ const App = (() => {
     go('home');
     await Conv.start('在当前目录创建 hello-gui.txt，内容写 hello from gui，然后读回内容确认。', '创建并读回 hello-gui.txt');
 
+    Conv.openDrawer();
+    await new Promise((r) => setTimeout(r, 500));
     const dom = {
+      artifacts: Conv.artifacts.length,
+      artifactRows: document.querySelectorAll('.art-item').length,
+      mdTables: document.querySelectorAll('.md-table').length,
+      mdCode: document.querySelectorAll('.md-codeblock').length,
       toolCards: document.querySelectorAll('.tool').length,
       toolDone: document.querySelectorAll('.tool-status.done').length,
       thoughts: document.querySelectorAll('.thinking').length,
@@ -281,6 +311,10 @@ const App = (() => {
       sessionId: state.sessionId,
       stopReason: state.lastStopReason,
       modelOptions: dom.modelOptions,
+      artifacts: dom.artifacts,
+      artifactRows: dom.artifactRows,
+      mdTables: dom.mdTables,
+      mdCode: dom.mdCode,
       toolCards: dom.toolCards,
       toolDone: dom.toolDone,
       thoughts: dom.thoughts,
