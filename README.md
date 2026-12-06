@@ -1,6 +1,6 @@
 # doubao-linux
 
-把豆包带到 Linux：CLI 一条 `apt install` 装完就能用，不需要 Node.js、不需要 npm、不需要安装时联网；桌面客户端用 Electron 复刻 Windows 版豆包工作的界面与功能。
+把豆包带到 Linux：CLI 一条 `apt install` 装完就能用，不需要 Node.js、不需要 npm、不需要安装时联网；桌面客户端用 Electron 自建界面，对齐 Windows 版豆包工作的结构与功能。
 
 ## 项目简介
 
@@ -15,14 +15,14 @@
 - 不修改上游二进制与业务代码，只增加启动包装、系统集成和诊断；
 - 升级保留登录态与会话数据。
 
-**桌面客户端**：用 Electron 实现 Linux GUI，界面与功能对齐 Windows 版豆包工作：
+**桌面客户端**：用 Electron 自建 Linux GUI，界面与功能对齐 Windows 版豆包工作：
 
 - 工作台、对话、对话历史、同事（工作伙伴）、技能、插件、资料库、自动任务、任务中心；
 - 产物预览（文档/表格/PPT/PDF/网页/图片/视频）与「指哪改哪」局部编辑；
 - 托盘、通知、深链、文件拖拽、系统密钥环、高 DPI 与中文输入法适配；
-- 与 CLI 共用同一账号、同一份登录态与会话数据。
+- 与 CLI 共用同一账号、同一份登录态与会话数据；对话能力经 ACP（`doubao acp serve`）驱动，不内嵌 Web 页面。
 
-一期目标产物是 Debian/Ubuntu 的 `.deb`（CLI 包 + 客户端包），后续按需扩展 `.rpm`、AppImage 与通用 tarball。
+本期目标产物是 Debian/Ubuntu 的 `.deb`（CLI 包 + 客户端包）；`.rpm`、AppImage 与通用 tarball 留到下一阶段。
 
 ## 适用范围
 
@@ -30,30 +30,34 @@
 | --- | --- |
 | 上游版本 | CLI：`@bytedance/doubao-cli` 2.39.2 + `doubao-cli-2.39.2-linux-x64` 原生运行时；桌面端基线：Windows 豆包工作 2.39.21 |
 | 架构 | 仅 x86_64（上游无 arm64 Linux 制品） |
-| 发行版 | Ubuntu 22.04+/Debian 12+ 主测；RHEL 9 系、Fedora 走 rpm |
+| 发行版 | Ubuntu 22.04+/Debian 12+ 主测；RHEL/Fedora 本期不出包（只出 deb） |
 | 桌面环境 | GNOME 42+、KDE Plasma 5.24+；Wayland 与 X11 均需实测，XFCE 需额外装托盘插件 |
 | 不支持 | CentOS 7（glibc/内核过旧）、Alpine（musl）、arm64 |
 | 运行时依赖 | 系统 glibc、NSS/NSPR、libstdc++；不含 Node.js |
 
 ## 当前状态
 
-需求确认阶段：已经完成上游制品拆解与可行性验证，尚未产出安装包和客户端。
+需求已确认，尚未产出安装包和客户端。九个决策（D1–D9）已于 2026-12-06 锁定，详见需求文档第 10 节。
 
 - [x] 拆解 npm 包与 Linux 原生运行时，确认目录结构与校验方式
 - [x] 确认无需 Node.js、确认 glibc 与内核能力要求
 - [x] 拆解 Windows 豆包工作 2.39.21，梳理 GUI 模块与依赖
-- [x] 需求文档 v0.2（CLI + Electron 客户端）
-- [ ] 需求确认（包格式、分发范围、更新策略、安装层级、前端复用方式）
-- [ ] 前端可复用性验证（登录页 + 会话页能否在裸 Electron 中加载）
+- [x] 前端可复用性验证：Web 版可在裸 Electron 加载，但缺少桌面专属入口
+- [x] 需求文档 v1.0（决策锁定）
 - [ ] 构建脚本与 deb 打包
+- [ ] Electron 客户端骨架与 P0 界面
+- [ ] P1 能力打通（技能、插件、自动任务、任务中心）
 - [ ] 干净环境实测与验收
+- [ ] 公开发布前的授权与许可核对
 
 ## 目录结构
 
 ```
 .
 ├── docs/
-│   └── 需求文档-豆包CLI-Linux发行版.md
+│   ├── assets/frontend-probe/          # 前端可复用性验证截图
+│   ├── 需求文档-豆包CLI-Linux发行版.md
+│   └── 前端可复用性验证报告.md
 ├── LICENSE
 └── README.md
 ```
@@ -76,25 +80,28 @@ doubao-cli doctor
 # 安装桌面客户端后从应用菜单启动，或直接运行
 doubao-work
 
-# 升级走包管理器，不用 doubao update
+# 升级走包管理器
 sudo apt update && sudo apt install --only-upgrade doubao-cli doubao-work
+
+# doubao update 仍然可用，但只下载 deb 到 ~/.cache/doubao-cli/updates/，安装仍需 apt
+doubao update
 ```
 
 ## 设计取舍
 
 - **封装原生运行时，而不是封装 npm 包**：省掉 Node.js 依赖，也省掉安装期下载与校验环节。
 - **系统级安装**：运行时落在 `/opt/doubao-cli/<version>`，`/usr/bin/doubao` 只是启动包装，不改变工作目录语义，保证 `-C` 相对路径仍按调用者目录解析。
-- **禁用自带更新**：上游 `update` 会写入安装目录，与包管理器的文件所有权冲突，因此拦截并引导到 apt/dnf。
-- **Electron 只做外壳**：界面复用端内 Web 前端，本地能力复用 CLI 原生二进制，不在客户端重写业务逻辑。
+- **接管自带更新**：上游 `update` 会写入安装目录，与包管理器文件所有权冲突，因此包装层把 `update` 改成「只下载 deb 到用户目录 + 提示 apt 安装」，不静默提权、不写 `/opt`。
+- **界面完全自建**：不内嵌 `doubao.com` 页面、不打包 Windows 端前端资源；对话与工具调用经 `doubao acp serve`（ACP）驱动，会话管理走 CLI 的 JSON 输出。理由见验证报告：Web 版缺「自动任务 / 插件·技能·工作台 / 云盘」，复用得越多离基线越远。
 - **不复制私有原生模块**：Lark 内核、RTC SDK、Office 渲染内核都不随包分发，Linux 侧用等价方案替代，做不到的能力明确降级而不是占位。
 
 ## 文档
 
-- [需求文档 v0.2](docs/需求文档-豆包CLI-Linux发行版.md)：CLI 与 Electron 客户端的功能需求、非功能需求、安装布局、兼容性矩阵、验收标准、待确认决策。
-- [前端可复用性验证报告](docs/前端可复用性验证报告.md)：裸 Electron 加载豆包 Web 端的实测结果、截图与结论。
+- [需求文档 v1.0](docs/需求文档-豆包CLI-Linux发行版.md)：CLI 与 Electron 客户端的功能需求、自建界面的能力来源矩阵、安装布局、兼容性矩阵、验收标准、已确认决策（D1–D9）、开发计划。
+- [前端可复用性验证报告](docs/前端可复用性验证报告.md)：裸 Electron 加载豆包 Web 端的实测结果、截图与结论（D7 选 B 的依据）。
 
 ## 许可证
 
 本项目代码采用 Apache License 2.0，见 [LICENSE](LICENSE)。
 
-豆包 CLI 本体及其原生运行时版权归字节跳动所有，本项目仅做打包分发，不修改其内容。桌面客户端不包含字节私有的 Lark 内核、RTC SDK 与 Office 渲染组件。上游分发包为内部集成包（非正式签名发布），公开发布前需确认再分发授权与第三方许可声明。
+豆包 CLI 本体及其原生运行时版权归字节跳动所有，本项目仅做打包分发，不修改其内容。桌面客户端不包含字节私有的 Lark 内核、RTC SDK、Office 渲染组件，也不包含 Windows 端的前端资源。上游分发包为内部集成包（非正式签名发布），**本项目按公开发布（D4:B）规划，正式对外发布前必须先完成再分发授权与第三方许可核对**。

@@ -2,11 +2,12 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v0.2（待确认） |
+| 文档版本 | **v1.0（已确认）** |
 | 日期 | 2026-12-06 |
 | 上游版本 | CLI：`@bytedance/doubao-cli` 2.39.2 / 原生运行时 `doubao-cli-2.39.2-linux-x64`；桌面端基线：Windows 豆包工作 2.39.21（lark 8.10.0） |
-| 目标产物 | Linux x86_64 可安装软件包：CLI 包（`.deb`，可选 `.rpm` / tarball）+ Electron 桌面客户端（`.deb` / `.rpm` / AppImage） |
-| 状态 | 需求确认中，未开始编码 |
+| 目标产物 | Linux x86_64 `.deb`：CLI 包 `doubao-cli`（离线内置运行时）+ 桌面客户端 `doubao-work`（Electron，自建界面） |
+| 状态 | 决策已锁定（D1–D9 见第 10 节），未开始编码 |
+| 关键决策 | 系统级安装、离线内置、公开发布、自建 GUI、P0 首发、跟包管理器更新 |
 
 ---
 
@@ -19,7 +20,7 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 本项目做两件事，交付同一个 Linux 发行版：
 
 1. **CLI 包**：把官方原生运行时原样封装，一条 `apt install` 装完即用，不依赖 Node.js，安装阶段完全离线。
-2. **桌面客户端**：用 Electron 实现 Linux GUI，界面与功能对齐 Windows 版豆包工作，覆盖工作台、同事（工作伙伴）、自动任务、插件与技能、资料库、对话历史等全部主要能力。
+2. **桌面客户端**：用 Electron 自建 Linux GUI，界面与功能对齐 Windows 版豆包工作，覆盖工作台、同事（工作伙伴）、自动任务、插件与技能、资料库、对话历史等全部主要能力。
 
 核心目标（按优先级）：
 
@@ -32,17 +33,20 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 
 **做：**
 - 重新打包分发官方 Linux 原生运行时（二进制不改、不重签）。
-- 提供 CLI 的启动包装、系统集成（PATH、man、补全、文档、诊断）。
-- 用 Electron 实现 Linux 桌面客户端，复刻 Windows 版的界面结构与功能清单。
-- 提供构建脚本，可从指定版本一键产出安装包并校验 SHA-256。
+- 提供 CLI 的启动包装、系统集成（PATH、man、补全、文档、诊断、update 接管）。
+- 用 Electron 自建 Linux 桌面客户端，复刻 Windows 版的界面结构与功能清单；**不加载 doubao.com 页面**，不内嵌 Web 版界面（D7:B）。
+- 提供构建脚本，可从指定版本一键产出 `.deb` 并校验 SHA-256。
+- 公开发布（D4:B）：GitHub Release + 可选的私有 apt 源，发布物附来源声明与第三方许可清单。
 
 **不做（本期）：**
 - 不修改、不逆向、不替换官方二进制与业务 JS 包。
 - 不复制字节私有的原生模块（`liblark.dll`、`DoubaoWork.dll`、RTC SDK、`sbox` 等），Linux 侧用等价方案替代，见 5.5。
 - 不自建模型网关，不改网络请求与鉴权逻辑。
+- 本期只出 `.deb`（D1:A）；`.rpm`、AppImage、tarball 不在本期，接口预留在构建脚本里。
 - 不承诺 arm64（官方 CLI 制品当前仅 Windows x64 / macOS arm64 / Linux x64）。
 - 不承诺完全离线运行：沙箱环境包首次使用仍可能联网下载，这是上游行为。
 - 不做移动端、Web 端；不做「操作 Windows 专属应用」的桌面自动化（Linux 上仅支持 Linux 应用与浏览器）。
+- 不把 Windows 版的前端资源（`biz.pak`、`local_webcontents`）打包进发行版，避免再分发争议。
 
 ## 3. 目标用户与场景
 
@@ -64,12 +68,12 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 | FR-04 | **版本可辨识**：`doubao --version` 输出上游原生版本；`doubao-cli --version`（或 `dpkg -s doubao-cli`）输出包版本（如 `2.39.2-1`） | P0 |
 | FR-05 | **升级保留状态**：`2.39.2-1 → 新版` 升级后登录态、会话、配置不丢；升级期间检测到 CLI 实例在跑则提示先退出，不静默杀进程 | P0 |
 | FR-06 | **卸载干净**：`apt remove` 移除程序与系统集成文件；用户数据（`~/.doubao-cli`、`~/.local/share/doubao_cli`）默认保留；`apt purge` 同样不碰用户家目录，清理方式写进文档 | P0 |
-| FR-07 | **禁用自带更新**：`doubao update` 拦截并提示「请使用 apt/dnf 升级」，不写入 `/opt`、不下载替换文件，避免与包管理器抢文件所有权 | P0 |
+| FR-07 | **接管自带更新**（D5:B）：包装脚本拦截 `doubao update`，转交 `doubao-cli update`。行为：查询发行源最新版本 → 有新版本则下载 `.deb` 到 `~/.cache/doubao-cli/updates/`、校验 SHA-256 → 打印 `sudo apt install <路径>` 提示。**永不写入 `/opt/doubao-cli`、不静默提权、不替换正在使用的二进制**。原生 `update` 子命令不直接暴露给业务路径 | P0 |
 | FR-08 | **自检工具** `doubao-cli doctor`：检查 glibc 版本、内核能力（openat2 / pidfd / inotify）、动态库缺失、文件权限与校验和、登录状态、是否与 npm 全局版冲突；人类可读输出 + 非零退出码 | P1 |
 | FR-09 | **冲突提示**：安装时若 PATH 中已存在 npm 版 `doubao`，在 postinst 输出醒目警告，并说明优先级与清理方式 | P1 |
 | FR-10 | **文档与手册**：`man doubao`；`/usr/share/doc/doubao-cli/` 放上游 README、第三方许可清单、本包变更说明 | P1 |
 | FR-11 | **Shell 补全**：bash / zsh / fish 静态补全（子命令、常用选项） | P2 |
-| FR-12 | **多格式交付**（可选）：`.rpm`（RHEL/Rocky/Fedora/openEuler）、通用 `tar.gz + install.sh`（任意发行版/容器） | P2 |
+| FR-12 | **多格式交付**（本期不做，D1:A）：`.rpm` / AppImage / `tar.gz + install.sh` 留到下一阶段，构建脚本需预留产物类型开关 | P2 |
 | FR-13 | **root 使用提示**：检测到以 root 运行且无 `--allow-root` 时提示凭据将写入 `/root`，避免误用 | P2 |
 
 ## 5. 桌面客户端（Electron）需求
@@ -77,7 +81,8 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 ### 5.1 总体原则
 
 - **基线是 Windows 版豆包工作 2.39.21**：左侧导航项、页面结构、交互路径、文案层级逐项对齐，不做「简化版」「只留对话」的裁剪。
-- **Electron 只做外壳与系统能力**：主进程负责窗口、托盘、通知、深链、文件、更新、安全存储；业务界面复用端内 Web 前端，本地能力通过 CLI 子进程或原生桥接暴露，避免在 Electron 里重写业务逻辑。
+- **界面完全自建（D7:B）**：渲染层是自研前端工程，不内嵌 `doubao.com` 页面、不使用 `webview` 加载 Web 版，也不打包 Windows 端 `biz.pak` / `local_webcontents` 资源。理由见《前端可复用性验证报告》：Web 版只提供「新工作任务 / 新对话 / 项目 / 更多」，缺少「自动任务 / 插件·技能·工作台 / 云盘」等桌面入口，复用得越多、与基线偏离越大。
+- **能力走 CLI，不走重写**：对话、会话、工具调用经 `doubao acp serve` 与 CLI JSON 子命令驱动；Electron 只负责窗口、托盘、通知、深链、文件、更新、密钥环与进程管理。
 - **功能对齐要有证据**：每个页面以 Windows 版实际界面截图与操作路径为验收依据，交付时附「界面对照表」。
 - **不可对齐项必须显式降级**：凡是依赖字节私有组件的功能（RTC 云电脑、Lark 内核、Office 渲染内核），在文档里写清替代方案与降级行为，不做「看起来有、实际不可用」的占位。
 
@@ -136,13 +141,16 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 
 | 约束 | 说明 |
 | --- | --- |
-| 进程模型 | 主进程（窗口/托盘/更新/文件/密钥环）+ 渲染进程（`contextIsolation: true`、`nodeIntegration: false`、preload 白名单） |
-| 本地能力 | 复用 CLI 原生二进制作为「能力后端」（文件、搜索、会话、任务），通过子进程 + JSON 协议调用，避免重写业务逻辑 |
-| 前端来源 | 优先复用端内 Web 前端资源；若前端强依赖飞书容器注入的 JSBridge，则实现等价的 bridge 适配层（登录、存储、剪贴板、通知、窗口控制、文件选择） |
-| 不可复用组件 | `liblark.dll`（Lark 内核）、`DoubaoWork.dll`、`VolcEngineRTC.dll`、`sbox`、`office` 渲染内核不随包分发，需替代：RTC 用 libwebrtc，Office 预览用 LibreOffice 转换或纯前端渲染，沙箱用 Electron sandbox + 上游 CLI 沙箱 |
-| 版本耦合 | Electron 版本需支持 WebRTC、WASM、SharedArrayBuffer、`text-input-v3`；Chromium 大版本与前端构建目标对齐 |
-| 安全 | 默认禁用远程模块加载以外的 Node 能力；下载与更新校验签名/SHA-256；渲染进程禁止直接读文件系统 |
-| 数据位置 | 与 CLI 共用 `~/.doubao-cli`（凭据、会话）；Electron 自身缓存放 `~/.cache/doubao-work`，不写入安装目录 |
+| 进程模型 | 主进程（窗口/托盘/更新/密钥环/CLI 子进程管理）+ 渲染进程（`contextIsolation: true`、`nodeIntegration: false`、preload 白名单，仅暴露白名单 IPC） |
+| 前端形态 | **完全自建（D7:B）**：Electron 38 + React 18 + TypeScript + Vite；状态管理用轻量方案（Zustand），样式用 CSS Variables + 自建 design token，不引入完整 UI 框架以免视觉偏离基线 |
+| 视觉基线 | 以 Windows 2.39.21 截图为唯一依据，先产出 design token（色板、字号阶梯、间距、圆角、阴影、动效时长）与组件清单（按钮、输入、气泡、卡片、侧栏、弹窗、Toast、表格），再逐页实现 |
+| 会话通道 | `doubao acp serve`（ACP / JSON-RPC over stdio）为主通道：建会话、发消息、流式增量、工具调用事件、中断、权限请求。自建 UI 的对话内核全部走这条 |
+| 管理通道 | 会话列表/恢复/重命名/删除/导出、模型列表、登录态：走 CLI 子命令 + `--output-format json`，不直接读内部存储格式 |
+| 缺口通道 | 伙伴、技能市场、插件、资料库、自动任务、任务中心在 CLI 无公开子命令，按优先级处理：① 找 ACP 扩展方法 → ② 调用官方 Web 接口（需抓包、有稳定性风险）→ ③ 本地实现（如自动任务用 Electron 内调度 + `-p` 兜底）→ ④ 标注不支持 |
+| 不可复用组件 | `liblark.dll`、`DoubaoWork.dll`、`VolcEngineRTC.dll`、`sbox`、Office 渲染内核不随包分发。替代：RTC 用 libwebrtc（仅浏览器内可用，云电脑降级）、Office 预览用 LibreOffice headless 转 PDF 或纯前端渲染、沙箱用 Electron sandbox + CLI 自带沙箱 |
+| 版本耦合 | Electron 38 需支持 WebRTC、WASM、SharedArrayBuffer、`text-input-v3`；CLI 版本升级可能改变 ACP 事件字段，需在客户端做协议版本探测与降级 |
+| 安全 | 渲染进程无 Node 能力；所有文件系统访问经主进程校验路径；下载与更新校验 SHA-256；不在渲染进程存 token |
+| 数据位置 | 与 CLI 共用 `~/.doubao-cli`（凭据、会话）；Electron 自身缓存、窗口状态、本地设置放 `~/.config/doubao-work` 与 `~/.cache/doubao-work`，不写安装目录 |
 
 ### 5.6 客户端非功能指标
 
@@ -163,6 +171,35 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 | P0（可用） | 登录、工作台、对话、历史、产物预览、设置、托盘通知、深链、deb 打包 |
 | P1（对齐） | 同事、技能、插件、资料库、自动任务、任务中心、应用内更新、诊断 |
 | P2（进阶） | 浏览器操作可视化、云电脑、遥控、AI 编辑、语音输入、AppImage/rpm |
+
+### 5.8 自建界面的能力来源与缺口
+
+D7:B 把「界面怎么来」定死了，剩下的风险全在「数据从哪来」。下表把 20 个模块逐个对到通道上，编码前需要逐行确认。
+
+| 模块 | 主要能力来源 | 可用性 | 处理方式 |
+| --- | --- | --- | --- |
+| GUI-01 账号 | `doubao login --qr=png`、`auth status` | 可用 | 二维码由 CLI 出图，客户端渲染；登录态读写走 CLI |
+| GUI-02 工作台 | ACP 建会话 + `model list` + `--effort` | 可用 | 输入框、模式切换、模型/强度选择全部自建控件 |
+| GUI-03 对话 | ACP 流式事件（增量、思考、工具调用、权限请求） | 可用，需实测事件粒度 | 事件模型要一次定对，后补成本高 |
+| GUI-04 历史 | `--list / --resume / rename / delete / --export` | 基本可用 | 分组/置顶/归档无 CLI 支持，客户端建本地索引库（SQLite）叠加 |
+| GUI-05 同事 | 无 CLI 通道 | 缺口 | P1；先做列表与召唤（若能拿到 Web 接口），自定义伙伴延后 |
+| GUI-06 技能 | 对话内 `/` 可用，管理接口无 | 部分 | 先做「已装技能列表 + 在对话中调用」，安装/编辑延后 |
+| GUI-07 插件 | MCP 配置以文件形式存在（需确认路径与格式） | 部分 | 先做本地配置文件的可视化编辑与连通性测试 |
+| GUI-08 资料库 | 无 CLI 通道；企业知识依赖 Web 接口与飞书权限 | 缺口 | P1 后半段；先做「本地文件引用」，云盘延后 |
+| GUI-09 自动任务 | 无 CLI 通道 | 缺口 | 客户端内置调度器（`node-cron`）+ `doubao -p` 执行，任务与执行历史存本地库；不依赖服务端 |
+| GUI-10 任务中心 | `-p` 子进程 + 本地任务表 | 部分 | 自建，与 GUI-09 共用一张任务表 |
+| GUI-11 产物 | ACP 产物事件 + 本地文件 + 转换器 | 部分 | Office 预览走 LibreOffice headless 转 PDF，失败则提示用系统应用打开 |
+| GUI-12 本地电脑 | CLI 权限模式 + 主进程文件 API | 可用 | 目录授权、审计日志在客户端侧实现 |
+| GUI-13 浏览器操作 | 上游自带 `browser-use` 脚本 | 部分 | P2；先做可视化窗口，再谈接管 |
+| GUI-14 云电脑 | 无 RTC SDK | 不可用 | 明确降级为「仅本地执行」，界面给不可用说明 |
+| GUI-15 遥控 | 依赖上游服务 | 不可用 | 明确标注不支持 |
+| GUI-16 系统集成 | Electron 原生能力 | 可用 | 托盘、通知、深链、单实例、拖拽 |
+| GUI-17 设置 | 本地配置 | 可用 | 写 `~/.config/doubao-work` |
+| GUI-18 窗口 | Electron 原生能力 | 可用 | 多窗口、尺寸记忆、高 DPI |
+| GUI-19 更新 | 自建 deb 源（D9:A） | 可用 | 检查版本 + 打开包管理器，不做应用内静默更新 |
+| GUI-20 诊断 | `doubao-cli doctor` + 自检 | 可用 | 汇总 CLI 输出、网络探测、密钥环、GPU 信息 |
+
+**结论**：P0 的六个模块（账号、工作台、对话、历史、产物、设置）全部有可落地的通道，自建界面可行；P1 的伙伴、资料库、技能市场存在真实缺口，需要单独立项验证接口，不能按「照 Windows 抄一遍」估工期。
 
 ## 6. 非功能需求（CLI）
 
@@ -213,8 +250,10 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 
 ```
 /opt/doubao-work/
-├── doubao-work                  # Electron 主程序（含主进程与前端资源）
+├── doubao-work                  # Electron 主程序
 ├── resources/
+│   ├── app.asar                 # 自建前端（React）与主进程代码
+│   └── app.asar.unpacked/       # 原生模块
 ├── chrome-sandbox               # root:root 4755
 └── version.json
 
@@ -223,11 +262,11 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 /usr/share/icons/hicolor/{16,32,48,64,128,256,512}x*/apps/doubao-work.png
 /usr/share/mime/packages/doubao-work.xml      # doubaowork:// 深链
 /etc/xdg/autostart/doubao-work.desktop        # 可选，默认关闭
-/usr/lib/systemd/user/doubao-work.service     # 可选，后台自动任务常驻
+/usr/lib/systemd/user/doubao-work.service     # 可选，自动任务常驻
 /usr/share/doc/doubao-work/{README.md,copyright,CHANGELOG.md}
 ```
 
-包名 `doubao-work`，命令名 `doubao-work`，版本号与客户端构建版本一致；与 CLI 包可独立安装、独立升级。
+包名 `doubao-work`，命令名 `doubao-work`，版本号与客户端构建版本一致；与 CLI 包可独立安装、独立升级（但客户端依赖 CLI 提供 `acp` 与 `-p`，需声明 `Depends: doubao-cli (>= 2.39.2)`）。
 
 ## 8. 兼容性矩阵（待实测确认）
 
@@ -235,8 +274,8 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 | --- | --- | --- |
 | Ubuntu | 22.04 / 24.04 | 支持（主测） |
 | Debian | 12 | 支持 |
-| RHEL / Rocky / AlmaLinux | 9 | 支持（走 rpm） |
-| Fedora | 40+ | 支持（走 rpm） |
+| RHEL / Rocky / AlmaLinux | 9 | 暂不支持（本期只出 deb，D1:A）；下一阶段补 rpm |
+| Fedora | 40+ | 暂不支持（同上） |
 | Ubuntu | 20.04 | 受限：内核 5.4 缺 `openat2`，沙箱能力可能降级；Electron 需较新 glibc，需实测 |
 | CentOS 7 | — | 不支持（glibc 2.17 + 内核 3.10） |
 | Alpine / musl | — | 不支持（glibc 二进制） |
@@ -254,7 +293,7 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 4. `doubao login --qr=png` 能出二维码；扫码后 `doubao auth status --verify` 返回已登录。
 5. `doubao -p "输出当前目录"` 返回结果；`echo hi | doubao -p -` 正常；`--output-format json` 输出合法 JSON。
 6. `doubao -C /tmp/x -p "..."` 中相对路径按调用目录解析，`pwd` 结果符合预期。
-7. `doubao update` 输出「请使用包管理器升级」，`/opt/doubao-cli` 下文件 mtime 不变。
+7. `doubao update` 输出可下载的新版本信息并把 `.deb` 落到 `~/.cache/doubao-cli/updates/`，`/opt/doubao-cli` 下文件 mtime 不变、无新文件写入。
 8. 升级到下一版后 `auth status` 仍为已登录，会话列表不丢。
 9. `apt remove doubao-cli` 后 `doubao` 命令消失，`~/.doubao-cli` 仍在。
 10. `doubao-cli doctor` 在缺库/缺内核能力时给出具体原因和非零退出码。
@@ -273,33 +312,45 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 20. 托盘图标、通知、最小化到托盘、`doubaowork://` 深链、文件拖拽均可用；GNOME 无扩展时降级提示正确。
 21. 125%/150%/200% 缩放下界面不重叠、不缺字；中文输入法候选框位置正确。
 22. 断网、代理错误、密钥环不可用三种异常下，诊断页给出可执行的修复建议。
+23. **界面自建校验**：客户端运行期间不加载 `www.doubao.com` 页面（网络面板中除 API 请求外无文档请求，`webContents` 中无 `webview`），断网时主界面仍可渲染并给出离线提示。
+24. 任务执行期间的流式输出、工具调用、中断后重试，均由 ACP 通道驱动，事件与会话内容在客户端重启后能恢复。
+25. 卸载 `doubao-work` 后应用菜单项与图标消失，`~/.config/doubao-work` 与 `~/.doubao-cli` 保留。
 
-## 10. 待确认决策
+## 10. 已确认决策（2026-12-06）
 
-| 编号 | 决策点 | 选项 | 建议 |
+| 编号 | 决策点 | 确认结果 | 落实到需求 |
 | --- | --- | --- | --- |
-| D1 | 首发包格式 | A. 仅 .deb；B. .deb + .rpm；C. .deb + .rpm + tar.gz + 容器镜像 | 先 A 打通，B 紧随；C 按需 |
-| D2 | 安装层级 | A. 系统级 `/opt` + `/usr/bin`（需 root）；B. 用户级 `~/.local` | A 为标准做法，B 可作为补充 |
-| D3 | 运行时来源 | A. 离线内置（包大，装完即用）；B. 安装时下载（包小，需联网） | A，符合内网/批量部署诉求 |
-| D4 | 分发范围 | A. 仅自用/内部；B. 公开发布（GitHub Release / 私有 apt 源） | 影响许可声明与再分发合规，需先定 |
-| D5 | 自动更新 | A. 禁用，交给包管理器；B. 保留 `doubao update` 写用户目录 | A，避免与 dpkg 冲突 |
-| D6 | 命令名冲突 | A. 包名 `doubao-cli`、命令 `doubao`；B. 命令改名 `doubao-cli` | A，保持与官方文档一致 |
-| D7 | 前端复用方式 | A. 复用端内 Web 前端 + JSBridge 适配层；A-. 混合复用（内嵌 Web 主界面 + 自建桌面模块）；B. 完全自建 Electron 界面 | **A-**：验证已确认 Web 版可加载可登录，但桌面专属模块不在其中，详见《前端可复用性验证报告》 |
-| D8 | Electron 首发范围 | A. P0 可用版（登录/工作台/对话/历史/设置）；B. 直接对齐全部模块 | A 先跑通链路，B 周期长、返工风险高 |
-| D9 | 客户端更新通道 | A. 跟系统包管理器；B. 应用内自更新（AppImage） | A 为主，B 仅 AppImage 形态提供 |
+| D1 | 首发包格式 | **A. 仅 `.deb`** | 构建脚本只出 deb；rpm/AppImage/tarball 预留开关，FR-12 降为下一阶段 |
+| D2 | 安装层级 | **A. 系统级** `/opt` + `/usr/bin` | 安装需 root；卸载/升级走 dpkg 所有权；用户数据留在家目录 |
+| D3 | 运行时来源 | **A. 离线内置** | deb 体积约 250 MB；安装全程不联网；构建期校验上游 SHA-256 |
+| D4 | 分发范围 | **B. 公开发布** | GitHub Release + 可选私有 apt 源；**发布前必须完成授权与许可核对**（见风险 1） |
+| D5 | 自动更新 | **B. 保留 update，写用户目录** | FR-07 改为「接管 `doubao update`：下载 deb 到 `~/.cache/doubao-cli/updates/`，不写 `/opt`、不静默提权」 |
+| D6 | 命令名冲突 | **A. 包名 `doubao-cli`，命令 `doubao`** | 与官方文档一致；postinst 检测 npm 版冲突并警告 |
+| D7 | 前端复用方式 | **B. 完全自建 Electron 界面** | 不内嵌 Web 版、不打包 `biz.pak`；前端 React + TS + Vite 自研；能力走 ACP + CLI JSON；5.8 缺口清单为编码前必确认项 |
+| D8 | Electron 首发范围 | **A. P0 可用版** | 首发含账号、工作台、对话、历史、产物、设置、系统集成；P1 模块按 5.8 结论排期 |
+| D9 | 客户端更新通道 | **A. 跟系统包管理器** | 应用内只做「检查新版本 + 拉起包管理器」，不做自更新 |
+
+### 由决策带出的两处冲突与处理
+
+**D5:B 与 dpkg 文件所有权**：原生 `update` 会尝试替换安装目录内的二进制，一旦执行就会让 dpkg 校验失败。处理方式是把 `update` 从「自更新」改成「自取件」——只下载、只校验、只提示，安装动作交回 apt。这样既保留用户自助更新的入口，又不破坏包管理器的所有权。
+
+**D7:B 与「功能对齐 Windows」**：自建界面能保证视觉与交互结构一致，但伙伴、资料库、技能市场这些模块在 CLI 侧没有接口，能力层需要单独打通。文档口径是「界面按基线做，能力按 5.8 逐项交付」，不承诺一次性全量对齐。
+
+
 
 ## 11. 风险与依赖
 
-1. **再分发授权**：上游包 README 明确写明「Internal integration package, not a signed/notarized release」，并要求分发方自行确认签名、支持的系统版本与第三方许可声明。公开发布前必须先确认授权范围，否则只在自用/内部范围分发。
+1. **公开发布与再分发授权（最高优先级）**：已定 D4:B 公开发布，但上游包 README 明确写明「Internal integration package, not a signed/notarized release」，并要求分发方自行确认签名、支持的系统版本与第三方许可声明。**发布前必须先确认字节的再分发许可**，并在仓库与 Release 页面附来源、未修改声明、第三方许可清单；授权不明时先转私有仓库分发，不对外公开发布。
 2. **上游形态变化**：原生包目录结构、`manifest.json` 字段、`artifacts.json` 下载地址都可能随版本变化，构建脚本需按版本做适配与校验，不能假设长期稳定。
-3. **自更新与包管理器冲突**：上游含 `update` 二进制，若被业务代码或用户触发写入安装目录，会造成 dpkg 文件校验失败，因此 FR-07 必须落实。
+3. **自更新与包管理器冲突**：上游含 `update` 二进制，若被业务代码或用户触发写入安装目录，会造成 dpkg 文件校验失败。D5:B 选择保留更新入口，因此 FR-07 的接管逻辑是硬性前置，缺失即视为 P0 缺陷。
 4. **首次运行仍需联网**：沙箱环境包按需下载，完全离线机器上部分任务能力受限，需在文档中明示。
 5. **体积与镜像成本**：单包 240 MB 级，私有 apt 源与 CI 缓存需要预留空间。
 6. **内核能力差异**：老内核或受限容器中 `openat2`/`pidfd` 不可用，可能出现工作区访问失败，需由 `doctor` 提前暴露。
-7. **GUI 前端可复用性已验证**：裸 Electron（Linux、无 Lark 容器）可加载 `www.doubao.com/chat/`、渲染完整 Web 界面并弹出登录二维码，无控制台报错；但 Web 版没有「自动任务 / 插件·技能·工作台 / 云盘」入口，这些桌面专属模块需在 Electron 侧自建。详见《前端可复用性验证报告.md》。
-8. **私有原生能力缺失**：RTC（云电脑）、Office 渲染、系统级沙箱、消息推送在 Linux 上没有等价二进制，需要替代实现，功能可能降级，必须提前与验收口径对齐。
-9. **桌面环境碎片化**：GNOME 托盘、Wayland 全局快捷键与截图、输入法候选框在不同发行版差异大，测试矩阵成本高。
-10. **账号与合规**：桌面端登录态、企业知识检索受飞书权限体系约束，Linux 客户端不得绕过权限校验；日志与诊断包需脱敏。
+7. **前端可复用性已验证，结论指向自建**：裸 Electron（Linux、无 Lark 容器）可加载 `www.doubao.com/chat/`、渲染完整 Web 界面并弹出登录二维码，无控制台报错；但 Web 版没有「自动任务 / 插件·技能·工作台 / 云盘」入口，与 Windows 基线不一致，故 D7 定为 B（完全自建）。详见《前端可复用性验证报告.md》。
+8. **自建界面的工程量**：20 个模块的 UI 需从 design token、组件库开始搭，且 P1 有四个模块（伙伴、技能管理、资料库、自动任务）在 CLI 侧无通道，工作量集中在能力打通而非画界面。按「照 Windows 抄一遍」估工期会严重低估。
+9. **私有原生能力缺失**：RTC（云电脑）、Office 渲染、系统级沙箱、消息推送在 Linux 上没有等价二进制，需要替代实现，功能可能降级，必须提前与验收口径对齐。
+10. **桌面环境碎片化**：GNOME 托盘、Wayland 全局快捷键与截图、输入法候选框在不同发行版差异大，测试矩阵成本高。
+11. **账号与合规**：桌面端登录态、企业知识检索受飞书权限体系约束，Linux 客户端不得绕过权限校验；日志与诊断包需脱敏。
 
 ## 12. 参考
 
@@ -310,3 +361,15 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 - 豆包工作伙伴与小队：https://www.doubao.com/work/docs/zh-cn/articles/559204524686-workmates
 - 豆包工作技能：https://www.doubao.com/work/docs/zh-cn/articles/081010973544-skills
 - 在飞书中使用豆包工作（插件/技能入口）：https://www.feishu.cn/hc/zh-CN/articles/282796994123
+
+## 13. 开发计划（按 D8:A 首发范围）
+
+| 阶段 | 内容 | 出口条件 |
+| --- | --- | --- |
+| M0 基础 | 构建脚本产出可安装 deb；包装层与 `doctor`；Electron 骨架（窗口、单实例、托盘、深链、密钥环、日志） | 干净 Ubuntu 上 `apt install` 成功，`doubao --version` 与 `doubao-work` 均可启动 |
+| M1 P0 界面 | design token 与组件库；登录、工作台、对话（ACP 流式）、历史、产物预览、设置 | 验收第 13–18、23–24 条通过 |
+| M2 P1 能力 | 技能列表与调用、插件配置、自动任务（本地调度）、任务中心、诊断、应用内更新检查 | 验收第 19–22 条通过 |
+| M3 P2 与发布 | 伙伴、资料库、云电脑降级说明、浏览器可视化；授权核对、Release 流程、许可清单 | 发布门禁通过（风险 1） |
+
+工期不在本文档承诺，需在实际排期时按 M0–M3 拆分后确认。
+
