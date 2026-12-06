@@ -144,8 +144,8 @@ Linux 用户两条都缺：CLI 要先装 Node.js 20+、能访问 npm 源、安�
 | 进程模型 | 主进程（窗口/托盘/更新/密钥环/CLI 子进程管理）+ 渲染进程（`contextIsolation: true`、`nodeIntegration: false`、preload 白名单，仅暴露白名单 IPC） |
 | 前端形态 | **完全自建（D7:B）**：Electron 38 + React 18 + TypeScript + Vite；状态管理用轻量方案（Zustand），样式用 CSS Variables + 自建 design token，不引入完整 UI 框架以免视觉偏离基线 |
 | 视觉基线 | 以 Windows 2.39.21 截图为唯一依据，先产出 design token（色板、字号阶梯、间距、圆角、阴影、动效时长）与组件清单（按钮、输入、气泡、卡片、侧栏、弹窗、Toast、表格），再逐页实现 |
-| 会话通道 | `doubao acp serve`（ACP / JSON-RPC over stdio）为主通道：建会话、发消息、流式增量、工具调用事件、中断、权限请求。自建 UI 的对话内核全部走这条 |
-| 管理通道 | 会话列表/恢复/重命名/删除/导出、模型列表、登录态：走 CLI 子命令 + `--output-format json`，不直接读内部存储格式 |
+| 会话通道 | `doubao acp serve`（ACP v1 / JSON-RPC over stdio）：`initialize → session/new → session/prompt`，流式走 `session/update`，权限走 `session/request_permission`，中断走 `session/cancel`，历史走 `session/list` / `session/load`，模型与权限模式走 `configOptions`。**已实测跑通**，见《ACP 协议验证报告》 |
+| 管理通道 | 登录态、二维码、诊断、`-p` 单次任务：走 CLI 子命令 + `--output-format json`，不直接读内部存储格式 |
 | 缺口通道 | 伙伴、技能市场、插件、资料库、自动任务、任务中心在 CLI 无公开子命令，按优先级处理：① 找 ACP 扩展方法 → ② 调用官方 Web 接口（需抓包、有稳定性风险）→ ③ 本地实现（如自动任务用 Electron 内调度 + `-p` 兜底）→ ④ 标注不支持 |
 | 不可复用组件 | `liblark.dll`、`DoubaoWork.dll`、`VolcEngineRTC.dll`、`sbox`、Office 渲染内核不随包分发。替代：RTC 用 libwebrtc（仅浏览器内可用，云电脑降级）、Office 预览用 LibreOffice headless 转 PDF 或纯前端渲染、沙箱用 Electron sandbox + CLI 自带沙箱 |
 | 版本耦合 | Electron 38 需支持 WebRTC、WASM、SharedArrayBuffer、`text-input-v3`；CLI 版本升级可能改变 ACP 事件字段，需在客户端做协议版本探测与降级 |
@@ -179,11 +179,11 @@ D7:B 把「界面怎么来」定死了，剩下的风险全在「数据从哪来
 | 模块 | 主要能力来源 | 可用性 | 处理方式 |
 | --- | --- | --- | --- |
 | GUI-01 账号 | `doubao login --qr=png`、`auth status` | 可用 | 二维码由 CLI 出图，客户端渲染；登录态读写走 CLI |
-| GUI-02 工作台 | ACP 建会话 + `model list` + `--effort` | 可用 | 输入框、模式切换、模型/强度选择全部自建控件 |
-| GUI-03 对话 | ACP 流式事件（增量、思考、工具调用、权限请求） | 可用，需实测事件粒度 | 事件模型要一次定对，后补成本高 |
-| GUI-04 历史 | `--list / --resume / rename / delete / --export` | 基本可用 | 分组/置顶/归档无 CLI 支持，客户端建本地索引库（SQLite）叠加 |
+| GUI-02 工作台 | ACP `session/new` 的 `configOptions`（模型 17 项、effort、权限） | 可用（已验证） | 下拉直接按 `configOptions` 渲染，上游加模型自动跟随 |
+| GUI-03 对话 | ACP `session/update`：正文 / 思考 / tool_call / tool_call_update / available_commands_update | 可用（已验证） | 事件模型已定，见《ACP 协议验证报告》第 6 节 |
+| GUI-04 历史 | `session/list`（标题、cwd、updatedAt、cursor）+ `session/load`（回放 68 事件 1.6 s） | 可用（已验证） | 不再需要本地索引库；分组/置顶/归档在客户端叠加 |
 | GUI-05 同事 | 无 CLI 通道 | 缺口 | P1；先做列表与召唤（若能拿到 Web 接口），自定义伙伴延后 |
-| GUI-06 技能 | 对话内 `/` 可用，管理接口无 | 部分 | 先做「已装技能列表 + 在对话中调用」，安装/编辑延后 |
+| GUI-06 技能 | `available_commands_update` 下发 `/` 命令；管理接口无 | 部分 | `/` 菜单直接读事件；技能的安装/编辑仍是缺口 |
 | GUI-07 插件 | MCP 配置以文件形式存在（需确认路径与格式） | 部分 | 先做本地配置文件的可视化编辑与连通性测试 |
 | GUI-08 资料库 | 无 CLI 通道；企业知识依赖 Web 接口与飞书权限 | 缺口 | P1 后半段；先做「本地文件引用」，云盘延后 |
 | GUI-09 自动任务 | 无 CLI 通道 | 缺口 | 客户端内置调度器（`node-cron`）+ `doubao -p` 执行，任务与执行历史存本地库；不依赖服务端 |
@@ -194,12 +194,12 @@ D7:B 把「界面怎么来」定死了，剩下的风险全在「数据从哪来
 | GUI-14 云电脑 | 无 RTC SDK | 不可用 | 明确降级为「仅本地执行」，界面给不可用说明 |
 | GUI-15 遥控 | 依赖上游服务 | 不可用 | 明确标注不支持 |
 | GUI-16 系统集成 | Electron 原生能力 | 可用 | 托盘、通知、深链、单实例、拖拽 |
-| GUI-17 设置 | 本地配置 | 可用 | 写 `~/.config/doubao-work` |
+| GUI-17 设置 | 本地配置 + 会话 `configOptions` 默认值 | 可用 | 模型/强度/权限三项跟随 ACP 下发；其余写 `~/.config/doubao-work` |
 | GUI-18 窗口 | Electron 原生能力 | 可用 | 多窗口、尺寸记忆、高 DPI |
 | GUI-19 更新 | 自建 deb 源（D9:A） | 可用 | 检查版本 + 打开包管理器，不做应用内静默更新 |
 | GUI-20 诊断 | `doubao-cli doctor` + 自检 | 可用 | 汇总 CLI 输出、网络探测、密钥环、GPU 信息 |
 
-**结论**：P0 的六个模块（账号、工作台、对话、历史、产物、设置）全部有可落地的通道，自建界面可行；P1 的伙伴、资料库、技能市场存在真实缺口，需要单独立项验证接口，不能按「照 Windows 抄一遍」估工期。
+**结论**：P0 的六个模块（账号、工作台、对话、历史、产物、设置）全部有可落地的通道，**其中对话、历史、模型/权限配置已用真实账号跑通 ACP，不再依赖抓取 Web 接口**；P1 的伙伴、资料库、技能市场仍是真实缺口，需要单独立项验证接口，不能按「照 Windows 抄一遍」估工期。
 
 ## 6. 非功能需求（CLI）
 
