@@ -46,9 +46,10 @@
 - [x] ACP 协议验证：对话、工具调用、权限、中断、历史全部跑通
 - [x] 需求文档 v1.0（决策锁定）
 - [x] Electron 客户端骨架：登录态、历史列表、建会话、流式对话、工具卡片、权限弹窗、中断全部跑通
-- [ ] 渲染层换 React 18 + TS + Vite，接 design token
+- [x] P0 画面结构：工作台、同事·自动任务、技能·插件、资料库，另有对话、会话历史、设置
+- [ ] 渲染层换 React 18 + TS + Vite，抽组件库（design token 已就绪）
+- [ ] 产物预览、托盘通知、深链等 P0 收尾项
 - [ ] 构建脚本与 deb 打包
-- [ ] P0 界面（工作台 / 同事 / 技能·插件 / 资料库）
 - [ ] P1 能力打通（技能、插件、自动任务、任务中心）
 - [ ] 干净环境实测与验收
 - [ ] 公开发布前的授权与许可核对
@@ -57,15 +58,23 @@
 
 ```
 .
-├── app/                                # Electron 客户端骨架（无构建步骤）
-│   ├── main/main.js                    # 窗口、IPC、权限中继、登录、冒烟驱动
+├── app/                                # Electron 客户端（无构建步骤）
+│   ├── main/main.js                    # 窗口、IPC、权限中继、登录、冒烟/截图驱动
 │   ├── main/acp.js                     # ACP 客户端（JSON-RPC over stdio）
 │   ├── preload/preload.js              # contextBridge 白名单 API
-│   └── renderer/                       # index.html / renderer.js / style.css
+│   └── renderer/
+│       ├── index.html                  # 三栏外壳 + 弹层
+│       ├── tokens.css                  # 色板/字阶/间距/圆角/阴影/布局尺寸
+│       ├── style.css                   # 布局与组件
+│       ├── icons.js                    # 内联 SVG 图标
+│       ├── views.js                    # 四个模块的二级栏 + 主区
+│       ├── conversation.js             # 对话视图（ACP 事件渲染）
+│       ├── app.js                      # 路由、会话列表、登录态、弹层
+│       └── data/mock.js                # 占位数据
 ├── docs/
 │   ├── assets/frontend-probe/          # 前端可复用性验证截图
 │   ├── assets/acp-probe/               # ACP 原始日志与探针脚本
-│   ├── assets/skeleton/smoke.png       # 骨架冒烟截图
+│   ├── assets/skeleton/                # 骨架冒烟与逐屏截图（11 张）
 │   ├── 需求文档-豆包CLI-Linux发行版.md
 │   ├── 前端可复用性验证报告.md
 │   ├── ACP协议验证报告.md
@@ -80,10 +89,13 @@
 骨架用 Electron 直接加载原生 JS，不需要构建，也不需要除 electron 之外的前端工具链。
 
 ```bash
-npm install          # 只装 electron
+npm install                    # 只装 electron
 DOUBAO_BIN=/opt/doubao-cli/current/doubao npm start
 
-# 无显示器环境：跑一遍完整链路并截图退出
+npm run shots                  # 逐屏截图，只渲染界面、不起 ACP
+npm run smoke                  # 跑一遍完整对话，写 out/smoke.json
+
+# 无显示器环境统一加前缀
 DOUBAO_BIN=/path/to/doubao DOUBAO_WORKDIR=/tmp/sandbox DOUBAO_SMOKE_OUT=/tmp/out \
   xvfb-run -a npx electron . --smoke --no-sandbox
 ```
@@ -126,7 +138,7 @@ doubao update
 - [需求文档 v1.0](docs/需求文档-豆包CLI-Linux发行版.md)：CLI 与 Electron 客户端的功能需求、自建界面的能力来源矩阵、安装布局、兼容性矩阵、验收标准、已确认决策（D1–D9）、开发计划。
 - [前端可复用性验证报告](docs/前端可复用性验证报告.md)：裸 Electron 加载豆包 Web 端的实测结果、截图与结论（D7 选 B 的依据）。
 - [ACP 协议验证报告](docs/ACP协议验证报告.md)：`doubao acp serve` 的握手、事件模型、权限与中断实测，含原始日志与探针脚本。
-- [客户端骨架说明](docs/客户端骨架说明.md)：骨架的进程模型、IPC 契约、环境变量、冒烟结果、迭代中修掉的问题与已知缺口。
+- [客户端骨架说明](docs/客户端骨架说明.md)：进程模型、三栏布局与设计令牌、四个 P0 模块的画面结构与状态约定、IPC 契约、冒烟结果、已知缺口。
 
 ## 许可证
 

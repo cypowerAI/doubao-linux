@@ -1,0 +1,96 @@
+/* 设计令牌：色板、字阶、间距、圆角、阴影、动效
+   骨架期先落在这里，换成 React 后直接复用这组 CSS 变量。 */
+
+:root {
+  /* 品牌与语义色 */
+  --c-brand: #4066ff;
+  --c-brand-strong: #2f52e0;
+  --c-brand-weak: #eef2ff;
+  --c-success: #00b42a;
+  --c-warning: #ff7d00;
+  --c-danger: #f53f3f;
+  --c-info: #0fc6c2;
+
+  /* 中性色 */
+  --c-bg: #f7f8fa;
+  --c-rail: #ffffff;
+  --c-panel: #f7f8fa;
+  --c-surface: #ffffff;
+  --c-surface-2: #f2f3f5;
+  --c-surface-3: #e9ebef;
+  --c-line: #e5e6eb;
+  --c-line-strong: #d5d7dd;
+  --c-text: #1d2129;
+  --c-text-2: #4e5969;
+  --c-text-3: #86909c;
+  --c-text-4: #a9aeb8;
+
+  /* 字阶 */
+  --font-sans: "Inter", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", "Consolas", monospace;
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-18: 18px;
+  --fs-22: 22px;
+  --fs-28: 28px;
+  --lh-tight: 1.35;
+  --lh-body: 1.65;
+
+  /* 间距（4 的倍数） */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  /* 圆角 */
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-pill: 999px;
+
+  /* 阴影 */
+  --sh-1: 0 1px 2px rgba(29, 33, 41, 0.04);
+  --sh-2: 0 2px 8px rgba(29, 33, 41, 0.06), 0 1px 2px rgba(29, 33, 41, 0.04);
+  --sh-3: 0 12px 32px rgba(29, 33, 41, 0.12), 0 2px 8px rgba(29, 33, 41, 0.06);
+  --sh-brand: 0 6px 18px rgba(64, 102, 255, 0.24);
+
+  /* 布局尺寸 */
+  --w-rail: 76px;
+  --w-panel: 268px;
+  --h-head: 56px;
+
+  /* 动效 */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-bg: #17181c;
+    --c-rail: #1c1d22;
+    --c-panel: #1c1d22;
+    --c-surface: #212228;
+    --c-surface-2: #2a2b32;
+    --c-surface-3: #33343c;
+    --c-line: #2f3037;
+    --c-line-strong: #3c3d46;
+    --c-text: #eceef2;
+    --c-text-2: #b4b8c2;
+    --c-text-3: #868b96;
+    --c-text-4: #6a6f7a;
+    --c-brand-weak: #232a4d;
+    --sh-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --sh-2: 0 2px 8px rgba(0, 0, 0, 0.35);
+    --sh-3: 0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+}

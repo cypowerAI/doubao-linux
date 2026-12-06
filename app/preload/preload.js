@@ -9,6 +9,10 @@ const on = (channel) => (cb) => {
 };
 
 contextBridge.exposeInMainWorld('doubao', {
+  flags: {
+    shots: process.argv.includes('--shots'),
+    smoke: process.argv.includes('--smoke'),
+  },
   info: () => ipcRenderer.invoke('app:info'),
 
   acp: {

@@ -4,85 +4,64 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'" />
   <title>豆包工作</title>
+  <link rel="stylesheet" href="tokens.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app">
-    <aside class="rail">
-      <div class="brand">
-        <span class="logo">豆</span>
-        <span class="brand-name">豆包工作</span>
+  <div class="shell">
+    <!-- 一级导航 -->
+    <nav class="rail">
+      <div class="rail-top">
+        <button class="brand" data-nav="home" title="豆包工作">
+          <span class="brand-mark">豆</span>
+        </button>
+        <button class="rail-btn" data-nav="home" title="工作台">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+          <span>工作台</span>
+        </button>
+        <button class="rail-btn" data-nav="team" title="同事 · 自动任务">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.6 19.4c.5-3 2.7-4.8 5.4-4.8s4.9 1.8 5.4 4.8"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.8c2.3.2 3.9 1.8 4.3 4.2"/></svg>
+          <span>同事</span>
+        </button>
+        <button class="rail-btn" data-nav="ext" title="技能 · 插件">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.2c0-1 .8-1.7 1.8-1.7s1.8.7 1.8 1.7v1.5h2.6c.8 0 1.4.6 1.4 1.4v2.4h1.5c1 0 1.7.8 1.7 1.8s-.7 1.8-1.7 1.8h-1.5v2.6c0 .8-.6 1.4-1.4 1.4h-2.6v1.5c0 1-.8 1.7-1.8 1.7s-1.8-.7-1.8-1.7v-1.5H7.4c-.8 0-1.4-.6-1.4-1.4v-2.6H4.5c-1 0-1.7-.8-1.7-1.8s.7-1.8 1.7-1.8h1.5V7.1c0-.8.6-1.4 1.4-1.4H10z"/></svg>
+          <span>技能</span>
+        </button>
+        <button class="rail-btn" data-nav="drive" title="资料库">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.4c0-1 .8-1.9 1.9-1.9h3.4l1.7 2h8c1 0 1.9.8 1.9 1.9v8.2c0 1-.8 1.9-1.9 1.9H5.4c-1 0-1.9-.8-1.9-1.9z"/></svg>
+          <span>资料库</span>
+        </button>
       </div>
-
-      <nav class="nav">
-        <button class="nav-item active" data-view="work">
-          <span class="ico">✦</span>新工作任务
+      <div class="rail-bottom">
+        <button class="rail-btn" data-nav="settings" title="设置">
+          <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.8"/><path d="M12 3.4v2M12 18.6v2M20.6 12h-2M5.4 12h-2M18.1 5.9l-1.4 1.4M7.3 16.7l-1.4 1.4M18.1 18.1l-1.4-1.4M7.3 7.3L5.9 5.9"/></svg>
+          <span>设置</span>
         </button>
-        <button class="nav-item" data-view="chat">
-          <span class="ico">◍</span>新对话
-        </button>
-        <button class="nav-item" data-view="auto" disabled>
-          <span class="ico">◷</span>自动任务
-          <span class="tag">P1</span>
-        </button>
-        <button class="nav-item" data-view="skills" disabled>
-          <span class="ico">⌘</span>插件 · 技能 · 工作台
-          <span class="tag">P1</span>
-        </button>
-        <button class="nav-item" data-view="drive" disabled>
-          <span class="ico">▤</span>云盘 / 资料库
-          <span class="tag">P1</span>
-        </button>
-      </nav>
-
-      <div class="sessions">
-        <div class="sessions-head">
-          <span>会话</span>
-          <button id="refreshSessions" class="link">刷新</button>
-        </div>
-        <ul id="sessionList" class="session-list"></ul>
+        <button id="avatarBtn" class="avatar" title="账号">石</button>
       </div>
+    </nav>
 
-      <div class="account">
-        <span id="accountDot" class="dot off"></span>
-        <span id="accountText">检查登录态…</span>
-        <button id="loginBtn" class="link">登录</button>
-      </div>
+    <!-- 二级栏 -->
+    <aside class="panel">
+      <div class="panel-head" id="panelHead"></div>
+      <div class="panel-body" id="panelBody"></div>
     </aside>
 
+    <!-- 主区 -->
     <main class="main">
-      <header class="titlebar">
-        <span id="convTitle">新工作任务</span>
-        <span id="statusText" class="status"></span>
-      </header>
-
-      <section id="messages" class="messages">
-        <div class="empty" id="emptyState">
-          <h2>豆包工作，让 AI 帮你干活</h2>
-          <p>这是 Linux 客户端骨架：对话走 ACP，界面自建。</p>
-        </div>
-      </section>
-
-      <footer class="composer">
-        <div class="composer-top">
-          <select id="modelSelect" title="模型"></select>
-          <select id="permSelect" title="权限模式">
-            <option value="ask_always">每次确认</option>
-            <option value="ask_risky">风险时确认</option>
-            <option value="always_allow">全部允许</option>
-          </select>
-          <span id="cwdHint" class="cwd"></span>
-        </div>
-        <textarea id="input" rows="3" placeholder="描述你要完成的任务，Enter 发送，Shift+Enter 换行"></textarea>
-        <div class="composer-bottom">
-          <span class="hint">骨架版 · ACP 直连</span>
-          <div class="btns">
-            <button id="stopBtn" class="ghost" hidden>停止</button>
-            <button id="sendBtn" class="primary">发送</button>
-          </div>
-        </div>
-      </footer>
+      <header class="main-head" id="mainHead"></header>
+      <div class="main-body" id="mainBody"></div>
     </main>
+  </div>
+
+  <!-- 账号菜单 -->
+  <div id="accountMenu" class="popover" hidden>
+    <div class="pop-head">
+      <span class="avatar avatar-sm">石</span>
+      <div><div class="pop-name">石磊</div><div class="pop-sub">个人版 · 已登录</div></div>
+    </div>
+    <button class="pop-item" data-act="switch">切换账号</button>
+    <button class="pop-item" data-act="logout">退出登录</button>
   </div>
 
   <!-- 权限确认 -->
@@ -92,8 +71,8 @@
       <p id="permDesc" class="muted"></p>
       <pre id="permDetail" class="detail"></pre>
       <div class="modal-actions">
-        <button id="permDeny" class="ghost">拒绝</button>
-        <button id="permAllow" class="primary">允许一次</button>
+        <button id="permDeny" class="btn ghost">拒绝</button>
+        <button id="permAllow" class="btn primary">允许一次</button>
       </div>
     </div>
   </div>
@@ -106,12 +85,62 @@
       <div class="qr-wrap"><img id="qrImg" alt="登录二维码" /></div>
       <p id="loginMsg" class="muted"></p>
       <div class="modal-actions">
-        <button id="loginClose" class="ghost">关闭</button>
-        <button id="loginRetry" class="primary">重新生成</button>
+        <button id="loginClose" class="btn ghost">关闭</button>
+        <button id="loginRetry" class="btn primary">重新生成</button>
       </div>
     </div>
   </div>
 
-  <script src="renderer.js"></script>
+  <!-- 新建自动任务 -->
+  <div id="taskModal" class="modal" hidden>
+    <div class="modal-card wide">
+      <h3>新建自动任务</h3>
+      <p class="muted">用一句话说清要做什么、多久跑一次，剩下的交给它。</p>
+      <textarea id="taskInput" rows="3" placeholder="例：每天早上 9 点汇总昨天的代码提交，发到我的收件箱"></textarea>
+      <div class="field-row">
+        <label class="field">
+          <span>执行频率</span>
+          <select id="taskFreq">
+            <option>每天</option><option>工作日</option><option>每周</option><option>自定义 cron</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>权限</span>
+          <select id="taskPerm">
+            <option>每次确认</option><option>风险时确认</option><option>全部允许</option>
+          </select>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button id="taskCancel" class="btn ghost">取消</button>
+        <button id="taskCreate" class="btn primary">创建</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加 MCP 连接器 -->
+  <div id="mcpModal" class="modal" hidden>
+    <div class="modal-card wide">
+      <h3>添加 MCP 连接器</h3>
+      <p class="muted">填 URL 或启动命令；凭据写入系统密钥环。</p>
+      <label class="field"><span>名称</span><input id="mcpName" placeholder="例：内部知识库" /></label>
+      <label class="field"><span>连接方式</span>
+        <select id="mcpKind"><option>Streamable HTTP（URL）</option><option>stdio（命令）</option></select>
+      </label>
+      <label class="field"><span>地址 / 命令</span><input id="mcpTarget" placeholder="https://… 或 npx -y @scope/server" /></label>
+      <div class="modal-actions">
+        <button id="mcpCancel" class="btn ghost">取消</button>
+        <button id="mcpSave" class="btn primary">保存并连接</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="icons.js"></script>
+  <script src="data/mock.js"></script>
+  <script src="views.js"></script>
+  <script src="conversation.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
