@@ -91,6 +91,7 @@ sudo apt update && sudo apt install --only-upgrade doubao-cli doubao-work
 ## 文档
 
 - [需求文档 v0.2](docs/需求文档-豆包CLI-Linux发行版.md)：CLI 与 Electron 客户端的功能需求、非功能需求、安装布局、兼容性矩阵、验收标准、待确认决策。
+- [前端可复用性验证报告](docs/前端可复用性验证报告.md)：裸 Electron 加载豆包 Web 端的实测结果、截图与结论。
 
 ## 许可证
 
