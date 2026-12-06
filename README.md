@@ -37,7 +37,7 @@
 
 ## 当前状态
 
-需求已确认，尚未产出安装包和客户端。九个决策（D1–D9）已于 2026-12-06 锁定，详见需求文档第 10 节。
+需求已确认，客户端骨架已跑通真实 ACP 链路，尚未产出安装包。九个决策（D1–D9）已于 2026-12-06 锁定，详见需求文档第 10 节。
 
 - [x] 拆解 npm 包与 Linux 原生运行时，确认目录结构与校验方式
 - [x] 确认无需 Node.js、确认 glibc 与内核能力要求
@@ -45,8 +45,10 @@
 - [x] 前端可复用性验证：Web 版可在裸 Electron 加载，但缺少桌面专属入口
 - [x] ACP 协议验证：对话、工具调用、权限、中断、历史全部跑通
 - [x] 需求文档 v1.0（决策锁定）
+- [x] Electron 客户端骨架：登录态、历史列表、建会话、流式对话、工具卡片、权限弹窗、中断全部跑通
+- [ ] 渲染层换 React 18 + TS + Vite，接 design token
 - [ ] 构建脚本与 deb 打包
-- [ ] Electron 客户端骨架与 P0 界面
+- [ ] P0 界面（工作台 / 同事 / 技能·插件 / 资料库）
 - [ ] P1 能力打通（技能、插件、自动任务、任务中心）
 - [ ] 干净环境实测与验收
 - [ ] 公开发布前的授权与许可核对
@@ -55,12 +57,35 @@
 
 ```
 .
+├── app/                                # Electron 客户端骨架（无构建步骤）
+│   ├── main/main.js                    # 窗口、IPC、权限中继、登录、冒烟驱动
+│   ├── main/acp.js                     # ACP 客户端（JSON-RPC over stdio）
+│   ├── preload/preload.js              # contextBridge 白名单 API
+│   └── renderer/                       # index.html / renderer.js / style.css
 ├── docs/
 │   ├── assets/frontend-probe/          # 前端可复用性验证截图
+│   ├── assets/acp-probe/               # ACP 原始日志与探针脚本
+│   ├── assets/skeleton/smoke.png       # 骨架冒烟截图
 │   ├── 需求文档-豆包CLI-Linux发行版.md
-│   └── 前端可复用性验证报告.md
+│   ├── 前端可复用性验证报告.md
+│   ├── ACP协议验证报告.md
+│   └── 客户端骨架说明.md
+├── package.json
 ├── LICENSE
 └── README.md
+```
+
+## 跑一次客户端骨架
+
+骨架用 Electron 直接加载原生 JS，不需要构建，也不需要除 electron 之外的前端工具链。
+
+```bash
+npm install          # 只装 electron
+DOUBAO_BIN=/opt/doubao-cli/current/doubao npm start
+
+# 无显示器环境：跑一遍完整链路并截图退出
+DOUBAO_BIN=/path/to/doubao DOUBAO_WORKDIR=/tmp/sandbox DOUBAO_SMOKE_OUT=/tmp/out \
+  xvfb-run -a npx electron . --smoke --no-sandbox
 ```
 
 ## 计划中的用法
@@ -101,6 +126,7 @@ doubao update
 - [需求文档 v1.0](docs/需求文档-豆包CLI-Linux发行版.md)：CLI 与 Electron 客户端的功能需求、自建界面的能力来源矩阵、安装布局、兼容性矩阵、验收标准、已确认决策（D1–D9）、开发计划。
 - [前端可复用性验证报告](docs/前端可复用性验证报告.md)：裸 Electron 加载豆包 Web 端的实测结果、截图与结论（D7 选 B 的依据）。
 - [ACP 协议验证报告](docs/ACP协议验证报告.md)：`doubao acp serve` 的握手、事件模型、权限与中断实测，含原始日志与探针脚本。
+- [客户端骨架说明](docs/客户端骨架说明.md)：骨架的进程模型、IPC 契约、环境变量、冒烟结果、迭代中修掉的问题与已知缺口。
 
 ## 许可证
 

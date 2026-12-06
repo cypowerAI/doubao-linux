@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'" />
+  <title>豆包工作</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <div class="brand">
+        <span class="logo">豆</span>
+        <span class="brand-name">豆包工作</span>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="work">
+          <span class="ico">✦</span>新工作任务
+        </button>
+        <button class="nav-item" data-view="chat">
+          <span class="ico">◍</span>新对话
+        </button>
+        <button class="nav-item" data-view="auto" disabled>
+          <span class="ico">◷</span>自动任务
+          <span class="tag">P1</span>
+        </button>
+        <button class="nav-item" data-view="skills" disabled>
+          <span class="ico">⌘</span>插件 · 技能 · 工作台
+          <span class="tag">P1</span>
+        </button>
+        <button class="nav-item" data-view="drive" disabled>
+          <span class="ico">▤</span>云盘 / 资料库
+          <span class="tag">P1</span>
+        </button>
+      </nav>
+
+      <div class="sessions">
+        <div class="sessions-head">
+          <span>会话</span>
+          <button id="refreshSessions" class="link">刷新</button>
+        </div>
+        <ul id="sessionList" class="session-list"></ul>
+      </div>
+
+      <div class="account">
+        <span id="accountDot" class="dot off"></span>
+        <span id="accountText">检查登录态…</span>
+        <button id="loginBtn" class="link">登录</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="titlebar">
+        <span id="convTitle">新工作任务</span>
+        <span id="statusText" class="status"></span>
+      </header>
+
+      <section id="messages" class="messages">
+        <div class="empty" id="emptyState">
+          <h2>豆包工作，让 AI 帮你干活</h2>
+          <p>这是 Linux 客户端骨架：对话走 ACP，界面自建。</p>
+        </div>
+      </section>
+
+      <footer class="composer">
+        <div class="composer-top">
+          <select id="modelSelect" title="模型"></select>
+          <select id="permSelect" title="权限模式">
+            <option value="ask_always">每次确认</option>
+            <option value="ask_risky">风险时确认</option>
+            <option value="always_allow">全部允许</option>
+          </select>
+          <span id="cwdHint" class="cwd"></span>
+        </div>
+        <textarea id="input" rows="3" placeholder="描述你要完成的任务，Enter 发送，Shift+Enter 换行"></textarea>
+        <div class="composer-bottom">
+          <span class="hint">骨架版 · ACP 直连</span>
+          <div class="btns">
+            <button id="stopBtn" class="ghost" hidden>停止</button>
+            <button id="sendBtn" class="primary">发送</button>
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- 权限确认 -->
+  <div id="permModal" class="modal" hidden>
+    <div class="modal-card">
+      <h3 id="permTitle">需要你的确认</h3>
+      <p id="permDesc" class="muted"></p>
+      <pre id="permDetail" class="detail"></pre>
+      <div class="modal-actions">
+        <button id="permDeny" class="ghost">拒绝</button>
+        <button id="permAllow" class="primary">允许一次</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 登录 -->
+  <div id="loginModal" class="modal" hidden>
+    <div class="modal-card">
+      <h3>扫码登录</h3>
+      <p class="muted">用豆包 App 扫码，并在手机上确认。</p>
+      <div class="qr-wrap"><img id="qrImg" alt="登录二维码" /></div>
+      <p id="loginMsg" class="muted"></p>
+      <div class="modal-actions">
+        <button id="loginClose" class="ghost">关闭</button>
+        <button id="loginRetry" class="primary">重新生成</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

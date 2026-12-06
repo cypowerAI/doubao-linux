@@ -1,0 +1,14 @@
+{
+  "name": "doubao-work",
+  "version": "0.1.0",
+  "private": true,
+  "description": "豆包工作 Linux 桌面客户端（Electron 骨架）",
+  "main": "app/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0"
+  }
+}
